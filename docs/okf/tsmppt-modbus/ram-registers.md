@@ -55,6 +55,13 @@ RAM registers are updated continuously. The curated machine-readable definitions
 | `0x003D` | 62 | Last sweep Vmp | V |
 | `0x003E` | 63 | Last sweep Voc | V |
 
+### Charge state codes
+
+The read-only `charge_state` register at PDU address `0x0032` (Logical
+Address 51) reports an unscaled charging stage. The V10.2 specification
+defines codes 0 through 9 in this order: START, NIGHT_CHECK, DISCONNECT,
+NIGHT, FAULT, MPPT, ABSORPTION, FLOAT, EQUALIZE, and SLAVE.
+
 ## Volatile control
 
 - `0x0059` (logical 90) `Vb_ref_slave`: non-zero forces slave state; update within 60 seconds or a fault occurs.
