@@ -112,13 +112,17 @@ The result has the following structure:
     },
     "ChargeController": {
         "LED State": {"value": 11, "unit": "Numbers"},
-        "Charge State": {"value": 3, "unit": "Numbers"},
+        "Charge State": {"value": 3, "unit": "Numbers", "name": "Night"},
         "Heat Sink Temperature": {"value": 30, "unit": "C"},
         "Amp Hours": {"value": 18097.9, "unit": "Ah"},
         "Kilowatt Hours": {"value": 237, "unit": "kWh"},
     },
 }
 ```
+
+The `Charge State` entry includes the numeric code in `value` and the
+charging stage in `name`. Unrecognized codes retain their numeric value
+and use the name `"Unknown"`.
 
 `measured_at` is an ISO 8601 timestamp with the UTC offset `+00:00`,
 generated from the host's clock immediately before reading the controller
