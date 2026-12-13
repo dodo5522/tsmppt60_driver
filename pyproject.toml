@@ -1,6 +1,6 @@
 [project]
 name = "tsmppt60-driver"
-version = "1.0.1"
+version = "1.0.2"
 description = "Python module to get status of your solar charge controller TS-MPPT-60."
 authors = [
     { name = "Takashi Ando", email = "dodo5522@gmail.com" },
@@ -21,6 +21,7 @@ dev = [
     "pytest-mock~=3.12",
     "pytest-cov~=7.1",
     "ruff~=0.16.3",
+    "time-machine~=3.6.0",
 ]
 
 [build-system]

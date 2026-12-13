@@ -36,7 +36,7 @@ def test_get_charge_controller_status_all(mocked_mod_bus):
     assert ChargeController("", 80).get() == {
         "ChargeController": {
             "LED State": {"unit": "Numbers", "value": 11},
-            "Charge State": {"unit": "Numbers", "value": 3},
+            "Charge State": {"unit": "Numbers", "value": 3, "name": "Night"},
             "Heat Sink Temperature": {"unit": "C", "value": 20.5},
             "Amp Hours": {"unit": "Ah", "value": 19034.2},
             "Kilowatt Hours": {"unit": "kWh", "value": 237.0},
@@ -76,7 +76,6 @@ def test_get_charge_controller_status_all(mocked_mod_bus):
     "target_label, register, value",
     [
         ("LED State", RegisterMap.LED_STATE, 11),
-        ("Charge State", RegisterMap.CHARGE_STATE, 3),
         ("Heat Sink Temperature", RegisterMap.HEATSINK_TEMP, 20.5),
         ("Amp Hours", RegisterMap.AH_CHARGE_RESETABLE, 19034.2),
         ("Kilowatt Hours", RegisterMap.KWH_CHARGE_RESETABLE, 237.0),
@@ -88,4 +87,31 @@ def test_get_charge_controller_status_limited(mocked_mod_bus, target_label, regi
         "ChargeController": {target_label: {"unit": register.scale_factor, "value": value}}
     }
 
+    mocked.get_scaled_value.assert_called_once_with(register.address, register.scale_factor, register.registers)
+
+
+@pytest.mark.parametrize(
+    "value, name",
+    [
+        (0, "Start"),
+        (1, "Night Check"),
+        (2, "Disconnect"),
+        (3, "Night"),
+        (4, "Fault"),
+        (5, "MPPT"),
+        (6, "Absorption"),
+        (7, "Float"),
+        (8, "Equalize"),
+        (9, "Slave"),
+        (10, "Unknown"),
+    ],
+)
+def test_get_charge_state_name(mocked_mod_bus, value, name):
+    mocked = mocked_mod_bus("charge_controller", [value])
+
+    assert ChargeController("", 80).get(target_labels=["Charge State"]) == {
+        "ChargeController": {"Charge State": {"unit": "Numbers", "value": value, "name": name}}
+    }
+
+    register = RegisterMap.CHARGE_STATE
     mocked.get_scaled_value.assert_called_once_with(register.address, register.scale_factor, register.registers)

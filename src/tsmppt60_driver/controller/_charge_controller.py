@@ -1,5 +1,21 @@
+from collections.abc import Sequence
+
 from ..hal import ModBus, RegisterMap
 from ._base import ControllerBase
+
+
+_CHARGE_STATE_NAMES = {
+    0: "Start",
+    1: "Night Check",
+    2: "Disconnect",
+    3: "Night",
+    4: "Fault",
+    5: "MPPT",
+    6: "Absorption",
+    7: "Float",
+    8: "Equalize",
+    9: "Slave",
+}
 
 
 class ChargeController(ControllerBase):
@@ -31,3 +47,10 @@ class ChargeController(ControllerBase):
             ],
             debug=debug,
         )
+
+    def get(self, *, target_labels: Sequence[str] | None = None) -> dict[str, dict[str, dict[str, float | str]]]:
+        """Return the selected status data, including the name of the charge state."""
+        status = super().get(target_labels=target_labels)
+        if (charge_state := status[self.group].get(RegisterMap.CHARGE_STATE.label)) is not None:
+            charge_state["name"] = _CHARGE_STATE_NAMES.get(charge_state["value"], "Unknown")
+        return status
