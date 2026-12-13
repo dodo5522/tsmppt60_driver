@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: TriStar MPPT Coils and Commands
-description: Coil operations and EEPROM write cautions
+description: Coil operations and EEPROM write effects
 tags: [tristar, modbus, coils, commands]
 sources:
   - id: tsmppt-v10.2
@@ -11,34 +11,40 @@ sources:
 
 # Coils and commands
 
+PDF page 7 lists the following entries under Read Coils (`0x01`), Read Discrete
+Inputs (`0x02`), and Write Single Coil (`0x05`). It does not give a per-coil
+function matrix. Set-only entries always read as zero. Coil writes can change
+the charging state, reset counters and diagnostics, or restart the device.
+
 | PDU | Logical | Operation |
-|---:|---:|---|
+|---|---:|---|
 | `0x0000` | 1 | Equalize triggered |
-| `0x0002` | 3 | Charge disconnect; 1 forces disconnect state |
-| `0x0010` | 17 | Resettable Ah clear (set-only) |
-| `0x0011` | 18 | Total Ah clear (set-only) |
-| `0x0012` | 19 | Resettable kWh clear (set-only) |
-| `0x0013` | 20 | Battery service calendar reset |
-| `0x0014` | 21 | Fault clear |
-| `0x0015` | 22 | Alarm clear |
+| `0x0002` | 3 | Force the charging disconnect state when set to 1 |
+| `0x0010` | 17 | Clear resettable Ah (set-only) |
+| `0x0011` | 18 | Clear total Ah (set-only) |
+| `0x0012` | 19 | Clear resettable kWh (set-only) |
+| `0x0013` | 20 | Reset the battery service calendar |
+| `0x0014` | 21 | Clear faults |
+| `0x0015` | 22 | Clear alarms |
 | `0x0016` | 23 | Force EEPROM update (set-only) |
-| `0x0018` | 25 | Total kWh clear (set-only) |
-| `0x0019` | 26 | Vb_min/Vb_max clear (set-only) |
+| `0x0018` | 25 | Clear total kWh (set-only) |
+| `0x0019` | 26 | Clear `Vb_min` and `Vb_max` (set-only) |
 | `0x00F0` | 241 | Test a single phase (test mode only) |
 | `0x00FF` | 256 | Reset control |
-| `0x1000`-`0x1003` | 4096-4099 | Send Test Notification 1-4 |
-| `0x10FF` | 4351 | Reset communications server |
+| `0x1000`–`0x1003` | 4096–4099 | Send a test notification (1–4) |
+| `0x10FF` | 4351 | Reset the communications server |
 
-Set-only coils always read back as 0. Treat undefined coils as reserved and do not write them.
+The source explicitly reserves Logical Addresses 2, 4–16, 24, 27–240, and
+242–255. It leaves the response timing of `0x00FF` open by asking if the
+controller responds before resetting. It gives no further behavior for the
+notification commands or communications-server reset. For those commands,
+the printed Logical Address equals the numeric PDU address. Earlier rows
+use PDU plus one.
 
 ## Register writes
 
-EEPROM writes use `0x06 Write Single Register`. The controller does not verify the written value.
-Any EEPROM write sets an EEPROM-changed fault; reset the controller to clear that fault.
-
-The PDF page 7 leaves the timing of `0x00FF` ambiguous (“respond and then
-reset?”). Notification coils and communications-server reset are listed
-without further behavior. Coil logical addresses for `0x1000`–`0x1003` and
-`0x10FF` are printed as 4096–4099 and 4351, respectively, inconsistent with
-the PDU-plus-one convention used for the preceding coils; preserve the source
-values until verified.
+Write Single Register (`0x06`) is documented on page 7. Any EEPROM write
+sets an EEPROM-changed fault that requires a controller reset. The
+controller performs no write verification. See
+[EEPROM settings](eeprom-settings.md) for writable and read-only entries and
+[RAM registers](ram-registers.md) for volatile controls.

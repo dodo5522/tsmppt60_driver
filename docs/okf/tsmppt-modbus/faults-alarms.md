@@ -11,6 +11,10 @@ sources:
 
 # Faults and alarms
 
+V10.2 pages 3 and 11–12 describe the continuously updated diagnostic
+bitfields. The register table leaves their Signed cells blank. Bit 0 is
+the least significant bit.
+
 ## Fault register `0x002C` / logical 45
 
 | Bit | Fault |
@@ -32,7 +36,15 @@ sources:
 | 14 | Fault 15 |
 | 15 | Fault 16 |
 
+The page 11 example `0x0013` has bits 0, 1, and 4 set. The V10 history
+on page 26 records the correction that moved the slave control timeout
+from bit 10 to bit 11.
+
 ## Alarm registers `0x002E`/`0x002F`
+
+`0x002E` (Logical Address 47) is HI, containing combined bits 16–31.
+`0x002F` (Logical Address 48) is LO, containing bits 0–15. V10.2 lists
+meanings through bit 23.
 
 | Bit | Alarm |
 |---:|---|
@@ -60,5 +72,6 @@ sources:
 
 ## Clear operations
 
-Fault clear and alarm clear use coils `0x0014` and `0x0015`, respectively.
-Daily bitfields retain events that occurred during the day.
+The [fault and alarm clear coils](coils.md) are `0x0014` and `0x0015`,
+respectively. The [daily bitfields](daily-logger.md) retain observed
+events using the same fault and alarm bit positions.

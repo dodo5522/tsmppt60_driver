@@ -1,58 +1,84 @@
 ---
 type: Reference
 title: Driver Implementation Coverage
-description: Mapping of current driver reads to the V10.2 specification
+description: Mapping of current driver behavior to the V10.2 specification
 tags: [tristar, driver, coverage]
 ---
 
 # Driver implementation coverage
 
-This inventory describes the code at the time of issue #76. “Exposed” means the
-current public controller group reads the register; it does not establish correctness
-or hardware verification. PDU addresses are zero-based. Specification details are
-in [RAM registers](ram-registers.md), [scaling](scaling.md), and the PDF pages
-listed below. All entries are reads; the driver does not expose coil or register writes.
+This inventory covers `tsmppt60-driver` 1.0.2 with the charge state names
+introduced by PR #79 (baseline `2ea8ead`). Group names and result labels come
+from [the controller classes](../../../src/tsmppt60_driver/controller/) and
+[RegisterMap](../../../src/tsmppt60_driver/hal/register/_map.py).
+The register operations in this inventory are reads.
 
-| PDU | Logical | Driver use | PDF pages |
-|---|---|---|---|
-| `0x0000`–`0x0001` | 1–2 | Voltage scaling, loaded internally | 3, 8, 25 |
-| `0x0002`–`0x0003` | 3–4 | Current scaling, loaded internally | 3, 8 |
-| `0x0004` | 5 | Software version defined in RegisterMap, not exposed by a controller group | 3, 8 |
-| `0x001B` | 28 | SolarArray: array voltage | 3, 9 |
-| `0x001D` | 30 | SolarArray: array current | 3, 9 |
-| `0x0023` | 36 | ChargeController: heatsink temperature | 3, 10 |
-| `0x0025` | 38 | Battery: battery temperature | 3, 10 |
-| `0x0026` | 39 | Battery: slow filtered battery voltage | 3, 10–11 |
-| `0x0027` | 40 | Battery: slow filtered charging current | 3, 10–11 |
-| `0x0031` | 50 | ChargeController: numeric LED state | 3, 12–13 |
-| `0x0032` | 51 | ChargeController: numeric charge state | 3, 13 |
-| `0x0033` | 52 | Battery: target regulation voltage | 3, 14 |
-| `0x0034`–`0x0035` | 53–54 | ChargeController: resettable charge Ah | 4, 14 |
-| `0x0038` | 57 | ChargeController: resettable charge kWh | 4, 14 |
-| `0x003A` | 59 | Battery: output power | 4, 14 |
-| `0x003C` | 61 | SolarArray: last sweep maximum power | 4, 14–15 |
-| `0x003D` | 62 | SolarArray: last sweep Vmp | 4, 15 |
-| `0x003E` | 63 | SolarArray: last sweep Voc | 4, 15 |
+`n` is a decoded word or word pair. `V_PU` and `I_PU` are the voltage and
+current scales read from the device. The Signed column below records the
+specification's markings. See [scaling and signedness](scaling.md#signedness)
+for the interpretation of blank cells and the difference from driver behavior.
 
-The controller groups and register definitions are in `src/tsmppt60_driver/controller/`
-and `src/tsmppt60_driver/hal/register/_map.py`. The software-version constant is
-not an exposed read path. Defining a register is not the same as exposing it through
-`TsMppt60.get()`.
+| PDU | Logical | Driver group and label or use | V10.2 Signed cell | Conversion and unit | PDF pages and OKF |
+|---|---:|---|---|---|---|
+| `0x0000`–`0x0001` | 1–2 | Internal voltage scale | blank | HI + LO / 2^16, V | 3, 8, 25 · [Scaling](scaling.md) |
+| `0x0002`–`0x0003` | 3–4 | Internal current scale | blank | HI + LO / 2^16, A per table | 3, 8 · [Scaling](scaling.md) |
+| `0x0004` | 5 | Software Version, defined in RegisterMap only | blank | BCD in V10.2 | 3, 8 · [RAM](ram-registers.md) |
+| `0x001B` | 28 | SolarArray · Array Voltage | checked | n × V_PU / 2^15, V | 3, 9 · [RAM](ram-registers.md) |
+| `0x001D` | 30 | SolarArray · Array Current | checked | n × I_PU / 2^15, A | 3, 9 · [RAM](ram-registers.md) |
+| `0x0023` | 36 | ChargeController · Heat Sink Temperature | checked | unscaled, °C | 3, 10 · [RAM](ram-registers.md) |
+| `0x0025` | 38 | Battery · Battery Temperature | checked | unscaled, °C | 3, 10 · [RAM](ram-registers.md) |
+| `0x0026` | 39 | Battery · Battery Voltage, slow filtered | checked | n × V_PU / 2^15, V | 3, 10–11 · [RAM](ram-registers.md) |
+| `0x0027` | 40 | Battery · Charge Current, slow filtered | checked | n × I_PU / 2^15, A | 3, 11 · [RAM](ram-registers.md) |
+| `0x0031` | 50 | ChargeController · LED State | blank | unscaled state code | 3, 12–13 · [State values](ram-registers.md#state-values) |
+| `0x0032` | 51 | ChargeController · Charge State | blank | unscaled state code | 3, 13 · [Charge state codes](ram-registers.md#charge-state-codes) |
+| `0x0033` | 52 | Battery · Target Voltage | checked | n × V_PU / 2^15, V | 3, 14 · [RAM](ram-registers.md) |
+| `0x0034`–`0x0035` | 53–54 | ChargeController · Amp Hours, resettable | blank | HI then LO, combined n × 0.1, Ah | 4, 14 · [Scaling](scaling.md#multi-word-values) |
+| `0x0038` | 57 | ChargeController · Kilowatt Hours, resettable | blank | one word in kWh, no factor specified in V10.2 | 4, 14 · [RAM](ram-registers.md) |
+| `0x003A` | 59 | Battery · Output Power | blank | n × V_PU × I_PU / 2^17, W | 4, 14 · [RAM](ram-registers.md) |
+| `0x003C` | 61 | SolarArray · Sweep Pmax | blank | n × V_PU × I_PU / 2^17, W | 4, 14 · [RAM](ram-registers.md) |
+| `0x003D` | 62 | SolarArray · Sweep Vmp | checked | n × V_PU / 2^15, V | 4, 15 · [RAM](ram-registers.md) |
+| `0x003E` | 63 | SolarArray · Sweep Voc | checked | n × V_PU / 2^15, V | 4, 15 · [RAM](ram-registers.md) |
 
-## Behavior and limitations to verify separately
+## Communication and decoding
 
-- The driver sends HTTP requests to `MBCSV.cgi` with `ID=1` and `F=4`. This is
-  a web CGI interface, not a direct Modbus TCP or serial implementation; the PDF
-  describes Modbus rather than this CGI transport. ID 1 is a documented default,
-  not a specification requirement that IDs cannot change.
-- Every one-word read is currently converted as signed 16-bit, including kWh,
-  output power and state values whose PDF signed cells are blank. Two-word reads
-  are combined as unsigned HI then LO. See [signedness](scaling.md#signedness).
-  This mismatch in interpretation needs separate investigation; no driver change
-  or claim of device failure is made here.
-- The driver exposes numeric LED and charge states without translating them. The
-  source enumerations appear in [RAM registers](ram-registers.md#state-values).
-- The driver rounds scaled values to two decimal places. It has no BCD conversion
-  path for its defined software-version register.
-- Solar input current may differ from actual input current by ±20%; input power
-  may also have significant error (PDF pages 9 and 14).
+- The [HTTP reader](../../../src/tsmppt60_driver/hal/mod_bus/_base.py) sends
+  GET requests to `/MBCSV.cgi` with `ID=1` and `F=4`. It passes the zero-based
+  PDU address and word count as high/low query fields and combines returned
+  byte pairs high byte first. See [Communication](communication.md) and PDF
+  pages 2–3 for the default ID, PDU addressing, and function `0x04`.
+  V10.2 describes native Modbus over serial and TCP. It does not specify the
+  CGI query fields, CSV response, timeout, or retry behavior.
+- Port 80 is the LiveView HTTP default (PDF page 18). The driver allows an HTTP
+  port override, fixes the unit ID at 1, and uses a five-second timeout by
+  default. It makes up to three attempts for non-200 HTTP responses.
+- Each controller group's [ModBus reader](../../../src/tsmppt60_driver/hal/mod_bus/_mod_regular.py)
+  loads the two scaling pairs at initialization. Each selected measurement is
+  read separately. The reader converts each one-word measurement as signed
+  16-bit, combines a two-word measurement as unsigned HI then LO, and rounds
+  the result to two decimal places. It leaves the temperature, state codes,
+  and kWh at their decoded magnitudes. There is no BCD conversion or public
+  read path for the defined Software Version register.
+- `Charge State` includes the original code and a display `name`. Codes 0–9
+  map in order to `Start`, `Night Check`, `Disconnect`, `Night`, `Fault`,
+  `MPPT`, `Absorption`, `Float`, `Equalize`, and `Slave`. Other codes receive
+  `Unknown`. `LED State` remains numeric. Both report the driver unit label
+  `Numbers` for dimensionless codes.
+- `TsMppt60.get()` sets `measured_at` from the host's UTC clock once at the start
+  of the call, before reading the selected groups. V10.2 assigns no timestamp
+  register to these measurements. This API field gives the start of a series
+  of reads; the reads can span different instants.
+
+## Open interpretation questions
+
+- V10.2 explicitly marks voltage, current and temperature rows as signed. It
+  leaves the Signed cells blank for power, kWh and state codes. The driver's
+  signed conversion can produce negative numbers for these blank-cell fields
+  when bit 15 is set. Confirm firmware behavior before changing the decoder.
+  See [signedness](scaling.md#signedness).
+- The resettable Ah pair follows the HI/LO sequence in the page 4 table.
+  That sequence establishes the order for this pair. The hourmeter has a
+  separate conflicting worked example on page 25 and is outside the driver
+  inventory. See [multi-word values](scaling.md#multi-word-values).
+- The fast array-current reading can differ from the actual input current by
+  ±20% (page 9). Page 14 also qualifies the accuracy of input power. See
+  [RAM registers](ram-registers.md) for source measurement limitations.

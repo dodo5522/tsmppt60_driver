@@ -9,120 +9,185 @@ sources:
     title: TriStar MPPT MODBUS Specification V10.2
 ---
 
-# RAM Registers
+# RAM registers
 
-RAM registers are updated continuously. The curated machine-readable definitions are in
-`registers.json`. The tables below summarize names and units, not all source
-columns. The original tables on PDF pages 3-4 also contain signedness and scaling;
-see [Scaling and signedness](scaling.md#signedness) and the machine-readable
-`source_page` and `signed_column` fields. The JSON remains a curated subset,
-not a complete transcription of all RAM, EEPROM, and network registers.
+V10.2 groups RAM under Read Holding Registers (0x03) and Read Input Registers
+(0x04) on pages 3–4 and describes its continuously updated values on pages
+8–17. The measurement, status, and counter tables below describe reads. See
+[volatile control](#volatile-control) for registers with documented writes,
+[daily logger](daily-logger.md) for today's values, and
+[active network settings](network-registers.md) for network RAM.
+
+In the tables, `n` is the raw register value and `V_PU` and `I_PU` refer to the
+combined scale factors. A checked Signed cell explicitly marks signed data.
+See [scaling](scaling.md#signedness) for the interpretation of a blank cell and
+[registers.json](registers.json) for selected machine-readable rows.
+
+## Scaling words and software version
+
+| PDU | Logical | Variable | Unit and encoding | Signed cell |
+|---:|---:|---|---|---|
+| `0x0000` | 1 | `V_PU hi` | V, whole term | blank |
+| `0x0001` | 2 | `V_PU lo` | Fractional term, divided by 2^16 | blank |
+| `0x0002` | 3 | `I_PU hi` | A, whole term | blank |
+| `0x0003` | 4 | `I_PU lo` | Fractional term, divided by 2^16 | blank |
+| `0x0004` | 5 | `ver_sw` | Controller firmware version, BCD | blank |
+
+Page 8 shows that version 12 is encoded as `0x0012` and identifies the web
+interface as the place to view the network software version. The V03 history
+on page 26 mentions `sw_ver` at `0x0005`. The V10.2 table and description
+agree on `0x0004`. The page 3 table labels PDU `0x0005`–`0x0017` reserved
+but prints only Logical Addresses 6–9 for that range.
 
 ## Core measurements
 
-| PDU | Logical | Name | Unit |
-|---:|---:|---|---|
-| `0x0000`/`0x0001` | 1/2 | V_PU hi/lo | - |
-| `0x0002`/`0x0003` | 3/4 | I_PU hi/lo | - |
-| `0x0004` | 5 | ver_sw (BCD) | - |
-| `0x0018` | 25 | Battery voltage, filtered | V |
-| `0x0019` | 26 | Battery terminal voltage | V |
-| `0x001A` | 27 | Battery sense voltage | V |
-| `0x001B` | 28 | Array voltage | V |
-| `0x001C` | 29 | Battery charge current | A |
-| `0x001D` | 30 | Array current | A |
-| `0x0023` | 36 | Heatsink temperature | C |
-| `0x0024` | 37 | RTS temperature | C |
-| `0x0025` | 38 | Battery temperature | C |
+| PDU | Logical | Variable | Measurement | Unit and scale or range | Signed cell |
+|---:|---:|---|---|---|---|
+| `0x0018` | 25 | `adc_vb_f_med` | Filtered battery regulation voltage | V, n × V_PU / 2^15 | checked |
+| `0x0019` | 26 | `adc_vbterm_f` | Filtered battery terminal voltage | V, n × V_PU / 2^15 | checked |
+| `0x001A` | 27 | `adc_vbs_f` | Filtered battery sense voltage | V, n × V_PU / 2^15 | checked |
+| `0x001B` | 28 | `adc_va_f` | Filtered solar input terminal voltage | V, n × V_PU / 2^15 | checked |
+| `0x001C` | 29 | `adc_ib_f_shadow` | Filtered battery charge current | A, n × I_PU / 2^15 | checked |
+| `0x001D` | 30 | `adc_ia_f_shadow` | Filtered solar input current | A, n × I_PU / 2^15 | checked |
+| `0x001E` | 31 | `adc_p12_f` | Filtered 12 V supply | V, n × 18.612 / 2^15 | checked |
+| `0x001F` | 32 | `adc_p3_f` | Filtered 3 V supply | V, 6.6 / 2^15 as printed | checked |
+| `0x0020` | 33 | `adc_pmeter_f` | Filtered MeterBus supply | V, n × 18.612 / 2^15 | checked |
+| `0x0021` | 34 | `adc_p18_f` | Filtered 1.8 V supply | V, n × 3 / 2^15 | checked |
+| `0x0022` | 35 | `adc_v_ref` | External reference voltage | V, n × 3 / 2^15 | checked |
+| `0x0023` | 36 | `T_hs` | Heatsink temperature | °C, −127 to +127 | checked |
+| `0x0024` | 37 | `T_rts` | Remote temperature sensor | °C, −127 to +127, `0x80` means disconnected | checked |
+| `0x0025` | 38 | `T_batt` | Battery regulation temperature | °C, −127 to +127 | checked |
+
+- The filtered regulation voltage follows the battery sense connections when
+  valid and otherwise follows the battery power terminals. The controller
+  measures battery charge current with its onboard shunts. The solar input
+  current measurement can differ from actual current by ±20% because it
+  lacks precision shunt measurement (page 9).
+- Page 3 leaves the filtered ADC time constants unspecified with
+  `τ ≈ ?s`. The `0x001F` formula has no `n` term in print. Verify the 3 V
+  supply scaling before interpreting the register.
+- Page 10 refers to a SunSaver MPPT in the heatsink description. The V10.2
+  TriStar RAM table lists the heatsink reading at the same address. Battery
+  temperature uses the ambient sensor or the optional RTS when connected.
+  Page 3 lists the RTS sentinel as `0x80` without stating how it is extended
+  in the register word.
 
 ## Status and charging
 
-| PDU | Logical | Name | Unit |
-|---:|---:|---|---|
-| `0x0026` | 39 | Slow battery voltage | V |
-| `0x0027` | 40 | Slow charge current | A |
-| `0x0028` | 41 | Minimum battery voltage | V |
-| `0x0029` | 42 | Maximum battery voltage | V |
-| `0x002A`/`0x002B` | 43/44 | Hourmeter HI/LO (table) | h |
-| `0x002C` | 45 | Fault bitfield | - |
-| `0x002E`/`0x002F` | 47/48 | Alarm HI/LO | - |
-| `0x0030` | 49 | DIP switch bitfield | - |
-| `0x0031` | 50 | LED state | - |
-| `0x0032` | 51 | Charge state | - |
-| `0x0033` | 52 | Target regulation voltage | V |
-| `0x0034`/`0x0035` | 53/54 | Resettable charge Ah HI/LO | Ah |
-| `0x0036`/`0x0037` | 55/56 | Total charge Ah HI/LO | Ah |
-| `0x0038` | 57 | Resettable charge kWh (one word) | kWh |
-| `0x0039` | 58 | Total charge kWh (one word) | kWh |
-| `0x003A` | 59 | Last output power | W |
-| `0x003B` | 60 | Last input power | W |
-| `0x003C` | 61 | Last sweep maximum power | W |
-| `0x003D` | 62 | Last sweep Vmp | V |
-| `0x003E` | 63 | Last sweep Voc | V |
+| PDU | Logical | Variable | Measurement or state | Unit and scale | Signed cell |
+|---:|---:|---|---|---|---|
+| `0x0026` | 39 | `adc_vb_f_1m` | Slow filtered battery voltage | V, n × V_PU / 2^15 | checked |
+| `0x0027` | 40 | `adc_ib_f_1m` | Slow filtered charging current | A, n × I_PU / 2^15 | checked |
+| `0x0028` | 41 | `vb_min` | Minimum battery voltage | V, n × V_PU / 2^15 | checked |
+| `0x0029` | 42 | `vb_max` | Maximum battery voltage | V, n × V_PU / 2^15 | checked |
+| `0x002A`/`0x002B` | 43/44 | `hourmeter_HI`/`hourmeter_LO` | Total operating time, HI/LO as listed on pages 3 and 11 | h, combined word value | blank |
+| `0x002C` | 45 | `fault.all` | Current faults | Bitfield | blank |
+| `0x002E`/`0x002F` | 47/48 | `alarm_HI`/`alarm_LO` | Current alarms, HI/LO | Bitfield | blank |
+| `0x0030` | 49 | `dip.all` | DIP switch positions | Bitfield | blank |
+| `0x0031` | 50 | `led.state` | LED state | Unscaled code | blank |
+| `0x0032` | 51 | `charge_state` | Charge state | Unscaled code | blank |
+| `0x0033` | 52 | `vb_ref` | Target regulation voltage | V, n × V_PU / 2^15 | checked |
+| `0x0034`/`0x0035` | 53/54 | `Ahc_r HI`/`Ahc_r LO` | Resettable charge counter, HI/LO | Ah, combine before multiplying by 0.1 | blank |
+| `0x0036`/`0x0037` | 55/56 | `Ahc_t HI`/`Ahc_t LO` | Total charge counter, HI/LO | Ah, combine before multiplying by 0.1 | blank |
+| `0x0038` | 57 | `kwhc_r` | Resettable energy counter | kWh, one word, no factor specified | blank |
+| `0x0039` | 58 | `kwhc_t` | Total energy counter | kWh, one word, no factor specified | blank |
+| `0x003A` | 59 | `power_out_shadow` | Output power to the battery | W, n × V_PU × I_PU / 2^17 | blank |
+| `0x003B` | 60 | `power_in_shadow` | Input power from the array | W, n × V_PU × I_PU / 2^17 | blank |
+| `0x003C` | 61 | `sweep_Pin_max` | Maximum array power from the last sweep | W, n × V_PU × I_PU / 2^17 | blank |
+| `0x003D` | 62 | `sweep_vmp` | Array maximum-power voltage from the last sweep | V, n × V_PU / 2^15 | checked |
+| `0x003E` | 63 | `sweep_voc` | Array open-circuit voltage from the last sweep | V, n × V_PU / 2^15 | checked |
 
-### Charge state codes
+- The slow voltage and current have a filter time constant of approximately
+  one minute. The long-term battery extrema reset when resettable Ah is
+  cleared. The coil table also lists a dedicated extrema clear at `0x0019`.
+- Pages 11–12 define the [fault and alarm bits](faults-alarms.md). DIP
+  switch 1 is bit 0.
+- The target voltage varies with the charge stage and is temperature
+  compensated. Input power may inherit significant error from the solar
+  input current measurement (page 14).
+- Page 14 calls `Ahc_t` the total cumulative counter, but repeats the
+  resettable counter's description of counting since the last Ah reset.
+  The table distinguishes the two counters. Page 7 lists separate
+  [clear coils](coils.md) for each counter.
+- Page 4 leaves the units cells blank or dashed for both energy counters.
+  Page 14 specifies kWh and describes the resettable counter as counting
+  since the last Ah/kWh reset and the total counter as cumulative. Its
+  descriptions give no numeric scaling or resolution.
 
-The read-only `charge_state` register at PDU address `0x0032` (Logical
-Address 51) reports an unscaled charging stage. The V10.2 specification
-defines codes 0 through 9 in this order: START, NIGHT_CHECK, DISCONNECT,
-NIGHT, FAULT, MPPT, ABSORPTION, FLOAT, EQUALIZE, and SLAVE.
+### Hourmeter word order
 
-## Volatile control
-
-- `0x0059` (logical 90) `Vb_ref_slave`: non-zero forces slave state; update within 60 seconds or a fault occurs.
-- `0x005A` (logical 91) `Va_ref_fixed`: non-zero stops MPPT and fixes the array voltage.
-- `0x005B` (logical 92) `Va_ref_fixed_pct`: fixes the array voltage as a percentage of Voc. Non-zero `0x005A` takes precedence.
-
-Treat these as control inputs, not ordinary measurements.
-
-## Source inconsistency
-
-The register table lists the hourmeter as `0x002A=HI`, `0x002B=LO`, while the example on
-page 25 uses `0x002A=LO`, `0x002B=HI`. Because the `V_PU`/`I_PU` HI/LO naming is consistent,
-the table order is the more reasonable implementation interpretation. This is an inference,
-not an explicit correction in the source; verify it against the target firmware or hardware.
-
+Pages 3 and 11 list `0x002A` as HI and `0x002B` as LO. The worked
+example on page 25 reverses those roles. The table and the machine-readable
+entries follow pages 3 and 11. Verify the order on the target firmware or
+hardware before relying on the combined counter.
 
 ## State values
 
-PDF page 13 defines LED state `0x0031` as: 0 START, 1 START2, 2 BRANCH,
-3 fast green blink, 4 slow green blink, 5 green blink at 1 Hz, 6 green,
-7 undefined, 8 yellow, 9 undefined, 10 blinking red, 11 red, 12 R-Y-G error,
-13 R/Y-G error, 14 R/G-Y error, 15 R-Y error (HTD), 16 R-G error (HVD),
-17 R/Y-G/Y error, 18 G/Y/R error, 19 G/Y/R twice. The source does not
-explain every pattern further.
+The LED and charge states are read-only values. Page 13 lists these LED
+codes for `0x0031` (Logical Address 50).
 
-Charge state `0x0032`: 0 START, 1 NIGHT_CHECK, 2 DISCONNECT, 3 NIGHT,
-4 FAULT, 5 MPPT, 6 ABSORPTION, 7 FLOAT, 8 EQUALIZE, 9 SLAVE.
+| Code | LED state |
+|---:|---|
+| 0 | `LED_START` |
+| 1 | `LED_START2` |
+| 2 | `LED_BRANCH` |
+| 3 | Fast green blink |
+| 4 | Slow green blink |
+| 5 | Green blink at 1 Hz |
+| 6 | Green |
+| 7 | Undefined |
+| 8 | Yellow |
+| 9 | Undefined |
+| 10 | Red blink |
+| 11 | Red |
+| 12 | R-Y-G error |
+| 13 | R/Y-G error |
+| 14 | R/G-Y error |
+| 15 | R-Y error (HTD) |
+| 16 | R-G error (HVD) |
+| 17 | R/Y-G/Y error |
+| 18 | G/Y/R error |
+| 19 | G/Y/R twice |
 
-The slow voltage and current (`0x0026`/`0x0027`) are filtered with a time
-constant of approximately one minute. Target voltage `0x0033` varies with the
-charge stage and is temperature compensated. The battery temperature comes
-from the ambient sensor or an attached RTS. Array current is not measured with
-precision shunts and can differ from actual current by ±20% (PDF pages 9–10, 14).
+### Charge state codes
 
-## Additional filtered ADC values
+Page 13 lists these charge states for `0x0032` (Logical Address 51).
 
-PDF pages 3 and 9–10 list these signed values; `n` is the signed raw word.
-The source has an apparent missing `n` in the `0x001F` formula; the formula
-below preserves it rather than silently correcting it.
+| Code | Charge state |
+|---:|---|
+| 0 | START |
+| 1 | NIGHT_CHECK |
+| 2 | DISCONNECT |
+| 3 | NIGHT |
+| 4 | FAULT |
+| 5 | MPPT |
+| 6 | ABSORPTION |
+| 7 | FLOAT |
+| 8 | EQUALIZE |
+| 9 | SLAVE |
 
-| PDU | Logical | Measurement | Source scaling |
-|---|---:|---|---|
-| `0x001E` | 31 | 12 V supply | n × 18.612 / 2^15 |
-| `0x001F` | 32 | 3 V supply | 6.6 / 2^15 (no n printed) |
-| `0x0020` | 33 | MeterBus supply | n × 18.612 / 2^15 |
-| `0x0021` | 34 | 1.8 V supply | n × 3 / 2^15 |
-| `0x0022` | 35 | External reference voltage | n × 3 / 2^15 |
+## Volatile control
 
-`0x0024` is the optional remote temperature sensor; `0x80` indicates disconnect.
-The filtered battery regulation voltage `0x0018` follows valid battery sense
-voltage, otherwise terminal voltage. Battery extrema `0x0028`/`0x0029` are
-long-term values reset when resettable Ah is cleared. DIP bit 0 is switch 1.
+Page 4 lists these registers under the RAM read functions. Page 17 documents
+their writes. Treat each as an explicit control operation because writing
+changes the behavior of a live charger.
 
-For slave control `0x0059`, writing again after timeout exits the fault and
-resumes operation. Fixed-array-voltage controls `0x005A`/`0x005B` require
-processor A firmware V09 or later. With percentage control, periodic Voc checks
-adjust the target; changing the percentage takes effect at the next Voc check
-(PDF page 17). See [daily logger](daily-logger.md) for today's RAM values and
-[active network settings](network-registers.md) for network RAM values.
+| PDU | Logical | Variable | Unit and scale | Signed cell |
+|---:|---:|---|---|---|
+| `0x0059` | 90 | `vb_ref_slave` | V, n × V_PU / 2^15 | checked |
+| `0x005A` | 91 | `va_ref_fixed` | V, n × V_PU / 2^15 | checked |
+| `0x005B` | 92 | `va_ref_fixed_pct` | %, n × 100 / 2^16 | blank |
+
+- A nonzero `0x0059` overrides battery regulation and forces SLAVE state.
+  The override requires refresh at intervals of at most 60 seconds to
+  avoid a fault. Page 17 states that a write after timeout clears that
+  state and resumes operation.
+- A nonzero `0x005A` takes precedence and stops MPPT sweeping and tracking
+  to hold a fixed array voltage. It can be adjusted during operation.
+- A nonzero `0x005B` takes effect if `0x005A` is zero. It stops MPPT
+  sweeping and tracking and sets the target as a percentage of array
+  open-circuit voltage. The target adjusts at periodic Voc checks, so a
+  change in the percentage waits for the next check.
+- The two array controls require processor A firmware V09 or later. At
+  startup they take their initial settings from `0xE020` and `0xE021`,
+  respectively. See [EEPROM settings](eeprom-settings.md).
