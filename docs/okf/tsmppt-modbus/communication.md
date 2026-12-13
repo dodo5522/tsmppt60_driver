@@ -13,34 +13,51 @@ sources:
 
 ## Serial
 
-The TriStar MPPT supports Modbus RTU only.
+The serial interfaces use Modbus RTU over RS-232 or EIA-485 (PDF page 2).
 
 | Parameter | Value |
 |---|---|
 | Baud rate | 9600 bps |
 | Parity | None |
 | Data bits | 8 |
-| Stop bits | 1 or 2 (the controller sends 2) |
+| Stop bits | Receives 1 or 2 and sends 2 for extra padding |
 | Flow control | None |
-
-RS-232 and EIA-485 interfaces are supported.
 
 ## TCP
 
-TS-MPPT-60 models support Modbus TCP over Ethernet. Defaults are DHCP enabled,
-TCP port 502, and Modbus ID 1. If DHCP fails, the defaults are IP `192.168.1.253`,
-gateway/DNS `192.168.1.1`, and subnet mask `255.255.255.0`.
+PDF page 2 lists Modbus TCP over Ethernet for the TS-MPPT-60 only.
 
-The specification notes that the TCP socket is closed after each Modbus response.
+| Parameter | Default or DHCP fallback |
+|---|---|
+| DHCP | Enabled by default |
+| Modbus TCP port | 502 |
+| Modbus ID | 1 |
+| NetBIOS name | `tsmppt` followed by the serial number, with no spaces |
+| LiveView URL | `http://tsmpptXXXXXXX`, with the serial number in place of `XXXXXXX` |
+| Fallback IP address | `192.168.1.253` |
+| Fallback gateway, primary DNS, secondary DNS | `192.168.1.1` for all three |
+| Fallback subnet mask | `255.255.255.0` |
+
+V10.2 says the controller closes the TCP socket after each Modbus response
+and marks a change to this behavior as pending. See the
+[active network settings](network-registers.md) and the
+[persistent TCP settings](eeprom-settings.md#tcp-settings).
 
 ## Supported functions
 
-- `0x01` Read Coils
-- `0x02` Read Discrete Inputs
-- `0x03` Read Holding Registers
-- `0x04` Read Input Registers
-- `0x05` Write Single Coil
-- `0x06` Write Single Register
-- `0x2B`, subcode `0x0E` Read Device Identification
+| Function | Operation | PDF pages |
+|---|---|---|
+| `0x01` | Read Coils | 7 |
+| `0x02` | Read Discrete Inputs | 7 |
+| `0x03` | Read Holding Registers | 3–6 |
+| `0x04` | Read Input Registers | 3–6 |
+| `0x05` | Write Single Coil | 7 |
+| `0x06` | Write Single Register | 7 |
+| `0x2B`, subcode `0x0E` | Read Device Identification | 7 |
 
-Device Identification supports Basic Device Identification (ID code `0x01`) only.
+Use the 16-bit PDU address in the Modbus request. Logical Address is a separate
+source-table column and is typically one greater than the PDU address. The
+tables contain exceptions and omissions. See [coils](coils.md),
+[EEPROM charge settings](eeprom-settings.md#charge-settings), and
+[active network registers](network-registers.md). Device Identification
+supports only Basic Device Identification stream access (ID code `0x01`).
